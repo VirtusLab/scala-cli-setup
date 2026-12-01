@@ -3,6 +3,7 @@ import * as core from '@actions/core'
 import * as os from 'os'
 import * as path from 'path'
 import * as tc from '@actions/tool-cache'
+import { coursierUserAgent, coursierUserAgentArg, javaToolOptionsWithUserAgent } from './utils'
 
 const scalaCLIVersion = '1.19.0'
 
@@ -64,8 +65,17 @@ function getArchitecture(): string {
 }
 
 async function execOutput(cmd: string, ...args: string[]): Promise<string> {
+  return execOutputWithOptions({}, cmd, ...args)
+}
+
+async function execOutputWithOptions(
+  execOptions: cli.ExecOptions,
+  cmd: string,
+  ...args: string[]
+): Promise<string> {
   let output = ''
-  const options = {
+  const options: cli.ExecOptions = {
+    ...execOptions,
     listeners: {
       stdout: (data: Buffer) => {
         output += data.toString()
@@ -177,7 +187,17 @@ async function cs(...args: string[]): Promise<string> {
     const csCached = await tc.cacheFile(csBinary, binaryName, 'cs', csVersion)
     core.addPath(csCached)
   }
-  return execOutput('cs', ...args)
+  // Identify the action to repositories, Maven Central rate-limiting generic agents (HTTP 429)
+  const userAgent = coursierUserAgent(process.env.GITHUB_ACTION_REF, csVersion, !!process.env.CI)
+  if (useCoursierJvmAppImage) {
+    // The JVM-based launcher passes all its arguments to coursier as is, without handling -J ones
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter((e): e is [string, string] => e[1] !== undefined),
+    )
+    env.JAVA_TOOL_OPTIONS = javaToolOptionsWithUserAgent(process.env.JAVA_TOOL_OPTIONS, userAgent)
+    return execOutputWithOptions({ env }, 'cs', ...args)
+  }
+  return execOutput('cs', coursierUserAgentArg(userAgent), ...args)
 }
 
 // On Windows 11 ARM64, cs is the x86_64 launcher running under emulation, so it'd pick x64 JVMs by default,
