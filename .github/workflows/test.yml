@@ -62,3 +62,43 @@ jobs:
     - run: echo scala-cli-version=${{ steps.scala-cli-setup.outputs.scala-cli-version }}
     - run: scala-cli help
     - run: echo 'println("Hello")' | scala-cli -
+
+  test-scala-cli-only:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macOS-latest, windows-latest]
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        cache: 'npm'
+    - name: Build
+      shell: bash -l {0}
+      run: |
+        npm ci
+        npm run all
+
+    - id: scala-cli-setup
+      uses: ./
+      with:
+        apps: ''
+
+    - run: echo scala-cli-version=${{ steps.scala-cli-setup.outputs.scala-cli-version }}
+    - run: test -n "${{ steps.scala-cli-setup.outputs.scala-cli-version }}"
+      shell: bash
+    - run: echo 'println("Hello")' | scala-cli -
+    - name: Check only Scala CLI was installed
+      shell: bash
+      run: |
+        echo "COURSIER_BIN_DIR=$COURSIER_BIN_DIR"
+        ls -la "$COURSIER_BIN_DIR"
+        ls "$COURSIER_BIN_DIR" | grep -i '^scala-cli'
+        if ls "$COURSIER_BIN_DIR" | grep -i '^sbtn'; then
+          echo "sbtn shouldn't have been installed"
+          exit 1
+        fi
