@@ -37770,7 +37770,7 @@ const scalaCLIVersion = '1.19.0';
 const architecture_x86_64 = 'x86_64';
 const architecture_aarch64 = 'aarch64';
 const architecture = getArchitecture();
-const csDefaultVersion = '2.1.26';
+const csDefaultVersion = '2.1.27';
 const csVersion = getInput('version') || csDefaultVersion;
 const coursierVersionSpec = csVersion;
 function isVersionAtLeast(version, targetVersion) {
