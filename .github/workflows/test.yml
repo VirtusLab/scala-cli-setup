@@ -29,6 +29,8 @@ jobs:
       run: |
         npm ci
         npm run all
+    - name: Test
+      run: npm test
 
     # create an sbt file to enabling sbt caching
     - run: echo 'name := "foo"' > build.sbt
