@@ -37760,7 +37760,45 @@ function getIDToken(aud) {
 //# sourceMappingURL=core.js.map
 // EXTERNAL MODULE: ./node_modules/@actions/tool-cache/lib/tool-cache.js
 var tool_cache = __nccwpck_require__(3472);
+;// CONCATENATED MODULE: ./lib/utils.js
+// Pure helpers, kept free of side effects (no inputs read, no commands run) so that they can be unit tested.
+const actionContact = 'https://github.com/VirtusLab/scala-cli-setup';
+// Default major version of the action, used when the ref it's run from doesn't tell its version.
+const actionDefaultVersion = '1';
+// The action version from the ref it's run from (GITHUB_ACTION_REF, e.g. 'v1' or 'v1.9.0'),
+// if that ref is a version tag (it can also be a branch or a commit SHA, or be empty for a local action).
+function actionVersion(actionRef) {
+    const match = /^v?(\d+(?:\.\d+)*)$/.exec(actionRef ?? '');
+    return match ? match[1] : actionDefaultVersion;
+}
+// The major.minor part of a coursier version (e.g. '2.1.25-M19' -> '2.1'), if it looks like one.
+function coursierMajorMinor(csVersion) {
+    const match = /^(\d+\.\d+)(?:[.-]|$)/.exec(csVersion);
+    return match ? match[1] : undefined;
+}
+// The User-Agent coursier sends on behalf of this action, in the RFC 9110 `product (comment)` format,
+// as asked by Maven Central (https://central.sonatype.org/faq/429-tooling-provider/), e.g.
+// 'scala-cli-setup/1 (+https://github.com/VirtusLab/scala-cli-setup; ci) Coursier/2.1'
+function coursierUserAgent(actionRef, csVersion, isCI) {
+    const comment = [`+${actionContact}`, ...(isCI ? ['ci'] : [])].join('; ');
+    const csMajorMinor = coursierMajorMinor(csVersion);
+    const coursierProduct = csMajorMinor ? ` Coursier/${csMajorMinor}` : '';
+    return `scala-cli-setup/${actionVersion(actionRef)} (${comment})${coursierProduct}`;
+}
+const coursierUserAgentProperty = 'coursier.http.agent';
+// The argument passing the User-Agent to the coursier native launcher, which handles `-J-D` arguments itself.
+function coursierUserAgentArg(userAgent) {
+    return `-J-D${coursierUserAgentProperty}=${userAgent}`;
+}
+// The JAVA_TOOL_OPTIONS value passing the User-Agent to the JVM-based coursier launcher,
+// which doesn't handle `-J` arguments, keeping any options already there.
+function javaToolOptionsWithUserAgent(existing, userAgent) {
+    const option = `"-D${coursierUserAgentProperty}=${userAgent.replace(/"/g, '')}"`;
+    return existing?.trim() ? `${existing.trim()} ${option}` : option;
+}
+
 ;// CONCATENATED MODULE: ./lib/main.js
+
 
 
 
@@ -37823,8 +37861,12 @@ function getArchitecture() {
     }
 }
 async function execOutput(cmd, ...args) {
+    return execOutputWithOptions({}, cmd, ...args);
+}
+async function execOutputWithOptions(execOptions, cmd, ...args) {
     let output = '';
     const options = {
+        ...execOptions,
         listeners: {
             stdout: (data) => {
                 output += data.toString();
@@ -37927,7 +37969,15 @@ async function cs(...args) {
         const csCached = await tool_cache.cacheFile(csBinary, binaryName, 'cs', csVersion);
         addPath(csCached);
     }
-    return execOutput('cs', ...args);
+    // Identify the action to repositories, Maven Central rate-limiting generic agents (HTTP 429)
+    const userAgent = coursierUserAgent(process.env.GITHUB_ACTION_REF, csVersion, !!process.env.CI);
+    if (useCoursierJvmAppImage) {
+        // The JVM-based launcher passes all its arguments to coursier as is, without handling -J ones
+        const env = Object.fromEntries(Object.entries(process.env).filter((e) => e[1] !== undefined));
+        env.JAVA_TOOL_OPTIONS = javaToolOptionsWithUserAgent(process.env.JAVA_TOOL_OPTIONS, userAgent);
+        return execOutputWithOptions({ env }, 'cs', ...args);
+    }
+    return execOutput('cs', coursierUserAgentArg(userAgent), ...args);
 }
 // On Windows 11 ARM64, cs is the x86_64 launcher running under emulation, so it'd pick x64 JVMs by default,
 // which would then run emulated (and much slower) as well. Ask for arm64 JVMs explicitly instead.
