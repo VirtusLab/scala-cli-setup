@@ -1,9 +1,11 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  appsToInstall,
   coursierUserAgent,
   coursierUserAgentArg,
   javaToolOptionsWithUserAgent,
+  parseApps,
 } from '../src/utils.ts'
 
 describe('coursierUserAgent', () => {
@@ -58,5 +60,31 @@ describe('javaToolOptionsWithUserAgent', () => {
       javaToolOptionsWithUserAgent('-Xmx1g', 'foo/1'),
       '-Xmx1g "-Dcoursier.http.agent=foo/1"',
     )
+  })
+})
+
+describe('parseApps', () => {
+  it('splits on whitespace', () => {
+    assert.deepEqual(parseApps('sbt sbtn  ammonite\tbloop'), ['sbt', 'sbtn', 'ammonite', 'bloop'])
+  })
+  it('returns nothing for an empty or blank input', () => {
+    assert.deepEqual(parseApps(''), [])
+    assert.deepEqual(parseApps('   '), [])
+  })
+  it('ignores leading and trailing whitespace', () => {
+    assert.deepEqual(parseApps(' sbtn '), ['sbtn'])
+  })
+})
+
+describe('appsToInstall', () => {
+  it('installs Scala CLI alone for an empty apps input', () => {
+    assert.deepEqual(appsToInstall('', '1.19.0'), ['scala-cli:1.19.0'])
+    assert.deepEqual(appsToInstall(' ', '1.19.0'), ['scala-cli:1.19.0'])
+  })
+  it('installs the extra apps before Scala CLI', () => {
+    assert.deepEqual(appsToInstall('sbtn bloop', '1.19.0'), ['sbtn', 'bloop', 'scala-cli:1.19.0'])
+  })
+  it('installs the latest Scala CLI for an empty version', () => {
+    assert.deepEqual(appsToInstall('sbtn', ''), ['sbtn', 'scala-cli'])
   })
 })
