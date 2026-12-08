@@ -13,7 +13,7 @@ inputs:
     required: false
     default: 'temurin:17'
   apps:
-    description: 'Applications to install'
+    description: 'Space-separated list of extra applications to install alongside Scala CLI (leave empty to install only Scala CLI)'
     required: false
     default: 'sbtn'
   version:

@@ -3,7 +3,12 @@ import * as core from '@actions/core'
 import * as os from 'os'
 import * as path from 'path'
 import * as tc from '@actions/tool-cache'
-import { coursierUserAgent, coursierUserAgentArg, javaToolOptionsWithUserAgent } from './utils'
+import {
+  appsToInstall,
+  coursierUserAgent,
+  coursierUserAgentArg,
+  javaToolOptionsWithUserAgent,
+} from './utils'
 
 const scalaCLIVersion = '1.19.0'
 
@@ -246,8 +251,6 @@ async function run(): Promise<void> {
     })
 
     await core.group('Install Apps', async () => {
-      const value = core.getInput('apps').trim()
-      const apps: string[] = value.split(' ')
       const scalaCLIVersionInput = core.getInput('scala-cli-version')
       let version
       if (scalaCLIVersionInput) {
@@ -259,25 +262,21 @@ async function run(): Promise<void> {
       } else {
         version = scalaCLIVersion
       }
-      apps.push(`scala-cli${version ? `:${version}` : ''}`)
-      if (value && apps.length) {
-        if (process.env.COURSIER_BIN_DIR) {
-          core.info(
-            `Using the cs bin directory from COURSIER_BIN_DIR: ${process.env.COURSIER_BIN_DIR}`,
-          )
-          core.addPath(process.env.COURSIER_BIN_DIR)
-        } else {
-          const coursierBinDir = path.join(os.homedir(), 'cs', 'bin')
-          core.info(`Setting COURSIER_BIN_DIR to: ${coursierBinDir}`)
-          core.exportVariable('COURSIER_BIN_DIR', coursierBinDir)
-          core.addPath(coursierBinDir)
-        }
-        await cs('install', '--contrib', ...apps)
-        core.setOutput(
-          'scala-cli-version',
-          await execOutput('scala-cli', 'version', '--cli-version'),
+      // An empty 'apps' input installs Scala CLI alone
+      const apps = appsToInstall(core.getInput('apps'), version)
+      if (process.env.COURSIER_BIN_DIR) {
+        core.info(
+          `Using the cs bin directory from COURSIER_BIN_DIR: ${process.env.COURSIER_BIN_DIR}`,
         )
+        core.addPath(process.env.COURSIER_BIN_DIR)
+      } else {
+        const coursierBinDir = path.join(os.homedir(), 'cs', 'bin')
+        core.info(`Setting COURSIER_BIN_DIR to: ${coursierBinDir}`)
+        core.exportVariable('COURSIER_BIN_DIR', coursierBinDir)
+        core.addPath(coursierBinDir)
       }
+      await cs('install', '--contrib', ...apps)
+      core.setOutput('scala-cli-version', await execOutput('scala-cli', 'version', '--cli-version'))
     })
     await core.group('Config --power', async () => {
       const powerInput = core.getInput('power').trim()

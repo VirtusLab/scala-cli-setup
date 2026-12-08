@@ -18,6 +18,8 @@ A GitHub Action to install Scala CLI.
   - if left empty either the existing JVM will be used or Coursier will install its default JVM.
 - `apps` (optional): Scala apps to install (`sbtn` by default)
   - space separated list of app names (from the [main channel](https://github.com/coursier/apps))
+  - Scala CLI itself is always installed; pass an empty value (`apps: ''`) to install only Scala CLI,
+    which avoids resolving `sbtn` (and hitting Maven Central) when it isn't needed
 - `version` (optional): Coursier version to install
     - This is defaulted to the latest stable release of Coursier
 - `power` (optional): Value for the `--power` launcher option
