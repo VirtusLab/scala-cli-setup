@@ -38026,6 +38026,14 @@ function javaToolOptionsWithUserAgent(existing, userAgent) {
     const option = `"-D${coursierUserAgentProperty}=${userAgent.replace(/"/g, '')}"`;
     return existing?.trim() ? `${existing.trim()} ${option}` : option;
 }
+// Parses the `apps` input: a whitespace-separated list of app names, possibly empty.
+function parseApps(input) {
+    return input.split(/\s+/).filter(Boolean);
+}
+// The apps to pass to `cs install`: the extra apps from the `apps` input, then Scala CLI itself.
+function appsToInstall(appsInput, scalaCLIVersion) {
+    return [...parseApps(appsInput), `scala-cli${scalaCLIVersion ? `:${scalaCLIVersion}` : ''}`];
+}
 
 ;// ./lib/main.js
 
@@ -38250,8 +38258,6 @@ async function run() {
             }
         });
         await group('Install Apps', async () => {
-            const value = getInput('apps').trim();
-            const apps = value.split(' ');
             const scalaCLIVersionInput = getInput('scala-cli-version');
             let version;
             if (scalaCLIVersionInput) {
@@ -38265,21 +38271,20 @@ async function run() {
             else {
                 version = scalaCLIVersion;
             }
-            apps.push(`scala-cli${version ? `:${version}` : ''}`);
-            if (value && apps.length) {
-                if (process.env.COURSIER_BIN_DIR) {
-                    info(`Using the cs bin directory from COURSIER_BIN_DIR: ${process.env.COURSIER_BIN_DIR}`);
-                    addPath(process.env.COURSIER_BIN_DIR);
-                }
-                else {
-                    const coursierBinDir = external_path_.join(external_os_.homedir(), 'cs', 'bin');
-                    info(`Setting COURSIER_BIN_DIR to: ${coursierBinDir}`);
-                    exportVariable('COURSIER_BIN_DIR', coursierBinDir);
-                    addPath(coursierBinDir);
-                }
-                await cs('install', '--contrib', ...apps);
-                setOutput('scala-cli-version', await execOutput('scala-cli', 'version', '--cli-version'));
+            // An empty 'apps' input (the default) installs Scala CLI alone
+            const apps = appsToInstall(getInput('apps'), version);
+            if (process.env.COURSIER_BIN_DIR) {
+                info(`Using the cs bin directory from COURSIER_BIN_DIR: ${process.env.COURSIER_BIN_DIR}`);
+                addPath(process.env.COURSIER_BIN_DIR);
             }
+            else {
+                const coursierBinDir = external_path_.join(external_os_.homedir(), 'cs', 'bin');
+                info(`Setting COURSIER_BIN_DIR to: ${coursierBinDir}`);
+                exportVariable('COURSIER_BIN_DIR', coursierBinDir);
+                addPath(coursierBinDir);
+            }
+            await cs('install', '--contrib', ...apps);
+            setOutput('scala-cli-version', await execOutput('scala-cli', 'version', '--cli-version'));
         });
         await group('Config --power', async () => {
             const powerInput = getInput('power').trim();
