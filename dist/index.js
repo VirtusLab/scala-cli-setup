@@ -38034,7 +38034,7 @@ function javaToolOptionsWithUserAgent(existing, userAgent) {
 
 
 
-const scalaCLIVersion = '1.19.0';
+const scalaCLIVersion = '1.20.0';
 const architecture_x86_64 = 'x86_64';
 const architecture_aarch64 = 'aarch64';
 const architecture = getArchitecture();
