@@ -48,3 +48,13 @@ export function javaToolOptionsWithUserAgent(
   const option = `"-D${coursierUserAgentProperty}=${userAgent.replace(/"/g, '')}"`
   return existing?.trim() ? `${existing.trim()} ${option}` : option
 }
+
+// Parses the `apps` input: a whitespace-separated list of app names, possibly empty.
+export function parseApps(input: string): string[] {
+  return input.split(/\s+/).filter(Boolean)
+}
+
+// The apps to pass to `cs install`: the extra apps from the `apps` input, then Scala CLI itself.
+export function appsToInstall(appsInput: string, scalaCLIVersion: string): string[] {
+  return [...parseApps(appsInput), `scala-cli${scalaCLIVersion ? `:${scalaCLIVersion}` : ''}`]
+}
