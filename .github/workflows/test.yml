@@ -34,6 +34,9 @@ jobs:
 
     # create an sbt file to enabling sbt caching
     - run: echo 'name := "foo"' > build.sbt
+    - name: Make sure unzip is available (needed by scala-cli-setup)
+      if: runner.os == 'Windows'
+      uses: ./.github/actions/windows-unzip
     - id: scala-cli-setup
       uses: ./
       with:
